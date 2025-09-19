@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Portail - Étudiants Génie Civil</title>
+  <style>
+    :root{
+      --bg:#0f1724; --card:#0b1220; --accent:#06b6d4; --muted:#9aa4b2; --glass: rgba(255,255,255,0.03);
+      --success:#10b981; --danger:#ef4444; --radius:12px;
+      font-family: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{margin:0;background:linear-gradient(180deg,#071022 0%, #0b1a2a 100%);color:#e6eef6;display:flex;align-items:flex-start;justify-content:center;padding:28px}
+    .wrap{width:1100px;max-width:96%;display:grid;grid-template-columns:320px 1fr;gap:20px}
+
+    /* LEFT - Auth / Users */
+    .panel{background:var(--card);border-radius:var(--radius);padding:18px;box-shadow:0 6px 20px rgba(2,6,23,0.6)}
+    h1{font-size:18px;margin:0 0 12px}
+    h2{font-size:14px;margin:0 0 10px;color:var(--muted)}
+
+    label{display:block;font-size:13px;color:var(--muted);margin-top:10px}
+    input,select,textarea,button{width:100%;padding:10px;border-radius:10px;border:1px solid rgba(255,255,255,0.04);background:var(--glass);color:inherit;font-size:14px}
+    button{cursor:pointer;border:none;padding:10px 12px}
+    .muted{color:var(--muted);font-size:13px}
+
+    .user-list{margin-top:14px;max-height:260px;overflow:auto}
+    .user-item{display:flex;align-items:center;gap:10px;padding:8px;border-radius:8px;background:linear-gradient(90deg, rgba(255,255,255,0.01), transparent);margin-bottom:8px}
+    .avatar{width:38px;height:38px;border-radius:50%;background:linear-gradient(135deg,var(--accent),#7c3aed);display:flex;align-items:center;justify-content:center;font-weight:700}
+
+    /* RIGHT - Chat area */
+    .board{display:flex;flex-direction:column;height:720px}
+    .board .top{display:flex;justify-content:space-between;align-items:center}
+    .board .messages{flex:1;margin-top:12px;background:linear-gradient(180deg,rgba(255,255,255,0.01),transparent);padding:10px;border-radius:10px;overflow:auto}
+    .msg{padding:10px;border-radius:10px;margin-bottom:8px;background:linear-gradient(90deg, rgba(255,255,255,0.02), transparent)}
+    .msg .meta{font-size:12px;color:var(--muted);margin-bottom:6px}
+    .msg.me{background:linear-gradient(90deg, rgba(6,182,212,0.06), transparent);border-left:4px solid var(--accent)}
+
+    .composer{margin-top:12px;display:flex;gap:10px}
+    .composer textarea{resize:none;height:70px}
+    .composer .col{flex:1}
+    .composer .actions{width:140px}
+
+    .private-bubble{font-size:12px;color:#ffd; background:rgba(255,255,255,0.02);padding:6px;border-radius:6px;border:1px dashed rgba(255,255,255,0.03)}
+
+    footer.note{margin-top:10px;color:var(--muted);font-size:12px;text-align:center}
+
+    /* responsive */
+    @media (max-width:920px){
+      .wrap{grid-template-columns:1fr;}
+      .board{height:640px}
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <!-- LEFT: Auth & Users -->
+    <aside class="panel" id="leftPanel">
+      <h1>Portail Étudiants — Génie Civil</h1>
+      <p class="muted">Inscription, connexion et liste des étudiants. Les données sont stockées localement (localStorage) — idéal pour prototype.</p>
+
+      <div id="authArea">
+        <h2>Créer un compte</h2>
+        <label>Nom complet<input id="regName" placeholder="Ex: Amina K..." /></label>
+        <label>Email<input id="regEmail" type="email" placeholder="exemple@uni.edu"/></label>
+        <label>Matricule<input id="regMatricule" placeholder="2024-EC-123"/></label>
+        <label>Spécialisation
+          <select id="regSpec">
+            <option value="Structures">Structures</option>
+            <option value="GénieCivilGénéral">Génie civil général</option>
+            <option value="Hydraulique">Hydraulique</option>
+            <option value="Route">Voirie & Routes</option>
+            <option value="Geotech">Géotechnique</option>
+          </select>
+        </label>
+        <label>Mot de passe<input id="regPass" type="password" placeholder="min 6 caractères"/></label>
+        <div style="display:flex;gap:8px;margin-top:8px">
+          <button id="btnRegister">S'inscrire</button>
+          <button id="btnFillSample" title="Remplir un compte de test">Compte test</button>
+        </div>
+
+        <hr style="margin:12px 0;border:none;border-top:1px solid rgba(255,255,255,0.03)" />
+
+        <h2>Connexion</h2>
+        <label>Email<input id="loginEmail" type="email" /></label>
+        <label>Mot de passe<input id="loginPass" type="password" /></label>
+        <div style="display:flex;gap:8px;margin-top:8px">
+          <button id="btnLogin">Se connecter</button>
+          <button id="btnLogout" style="display:none;background:var(--danger)">Se déconnecter</button>
+        </div>
+      </div>
+
+      <hr style="margin:12px 0;border:none;border-top:1px solid rgba(255,255,255,0.03)" />
+      <h2>Étudiants inscrits</h2>
+      <input id="filterUsers" placeholder="Rechercher par nom, spé ou matricule" style="margin-bottom:8px" />
+      <div class="user-list" id="userList"></div>
+    </aside>
+
+    <!-- RIGHT: Message Board -->
+    <main class="panel board">
+      <div class="top">
+        <div>
+          <h1 id="boardTitle">Mur d'échanges — Génie Civil</h1>
+          <div class="muted" id="userStatus">Non connecté</div>
+        </div>
+        <div style="text-align:right">
+          <div class="muted">Messages publics et privés (prototype)</div>
+        </div>
+      </div>
+
+      <div class="messages" id="messages"></div>
+
+      <div class="composer">
+        <div class="col">
+          <label>Envoyer à (laisser vide pour public):
+            <select id="recipientSelect"><option value="">— Public —</option></select>
+          </label>
+          <textarea id="messageText" placeholder="Écris ton message ici... (max. 1000 caractères)"></textarea>
+          <div class="muted" style="margin-top:6px">Astuce: sélectionne un destinataire pour envoyer un message privé.</div>
+        </div>
+        <div class="actions">
+          <label><input type="checkbox" id="pinCheckbox" /> Épingler</label>
+          <label style="margin-top:8px">Niveau: <select id="importance"><option>Normal</option><option>Important</option><option>Urgent</option></select></label>
+          <div style="margin-top:12px;display:flex;gap:8px">
+            <button id="btnSend">Envoyer</button>
+            <button id="btnClear">Effacer</button>
+          </div>
+        </div>
+      </div>
+
+      <footer class="note">Prototype local — Pour vrai usage, ajouter un backend, authentification sécurisée et chiffrement.</footer>
+    </main>
+  </div>
+
+  <script>
+    /* ---------- Storage helpers ---------- */
+    const STORAGE = {
+      users: 'gc_users_v1',
+      messages: 'gc_messages_v1',
+      session: 'gc_session_v1'
+    }
+
+    function read(key){try{return JSON.parse(localStorage.getItem(key)||'[]')}catch(e){return []}}
+    function write(key,val){localStorage.setItem(key,JSON.stringify(val))}
+
+    /* ---------- Simple utils ---------- */
+    function uid(len=6){return Math.random().toString(36).slice(2,2+len)}
+    function now(){return new Date().toISOString()}
+
+    /* ---------- Init/demo data ---------- */
+    function ensureDemo(){
+      let users = read(STORAGE.users);
+      if(users.length===0){
+        users = [
+          {id:uid(),name:'Amina K.',email:'amina@uni.edu',matricule:'2023-EC-001',spec:'Structures',pass:'pass123'},
+          {id:uid(),name:'Thomas L.',email:'thomas@uni.edu',matricule:'2022-EC-110',spec:'Hydraulique',pass:'pass123'}
+        ];
+        write(STORAGE.users,users);
+      }
+      let msgs = read(STORAGE.messages);
+      if(msgs.length===0){
+        msgs = [
+          {id:uid(),from:'system',to:'',text:'Bienvenue sur le mur d\'échanges des étudiants en Génie Civil !',time:now(),pinned:true,level:'Normal'},
+        ];
+        write(STORAGE.messages,msgs);
+      }
+    }
+
+    ensureDemo();
+
+    /* ---------- DOM refs ---------- */
+    const userList = document.getElementById('userList');
+    const filterUsers = document.getElementById('filterUsers');
+    const recipientSelect = document.getElementById('recipientSelect');
+    const messagesEl = document.getElementById('messages');
+    const userStatus = document.getElementById('userStatus');
+
+    /* ---------- Auth controls ---------- */
+    const regName = document.getElementById('regName');
+    const regEmail = document.getElementById('regEmail');
+    const regMatricule = document.getElementById('regMatricule');
+    const regSpec = document.getElementById('regSpec');
+    const regPass = document.getElementById('regPass');
+    const btnRegister = document.getElementById('btnRegister');
+    const btnFillSample = document.getElementById('btnFillSample');
+
+    const loginEmail = document.getElementById('loginEmail');
+    const loginPass = document.getElementById('loginPass');
+    const btnLogin = document.getElementById('btnLogin');
+    const btnLogout = document.getElementById('btnLogout');
+
+    const msgText = document.getElementById('messageText');
+    const btnSend = document.getElementById('btnSend');
+    const btnClear = document.getElementById('btnClear');
+    const pinCheckbox = document.getElementById('pinCheckbox');
+    const importance = document.getElementById('importance');
+
+    /* ---------- App state ---------- */
+    function currentUser(){
+      return JSON.parse(localStorage.getItem(STORAGE.session) || 'null');
+    }
+    function setSession(user){
+      if(user) localStorage.setItem(STORAGE.session, JSON.stringify(user)); else localStorage.removeItem(STORAGE.session);
+      renderUI();
+    }
+
+    /* ---------- Render helpers ---------- */
+    function renderUserList(query=''){
+      const users = read(STORAGE.users).filter(u=>{
+        const q = query.trim().toLowerCase();
+        if(!q) return true;
+        return (u.name+u.spec+u.matricule+u.email).toLowerCase().includes(q);
+      });
+      userList.innerHTML = '';
+      recipientSelect.innerHTML = '<option value="">— Public —</option>';
+      users.forEach(u=>{
+        const item = document.createElement('div'); item.className='user-item';
+        const av = document.createElement('div'); av.className='avatar'; av.textContent = u.name.split(' ').map(s=>s[0]).slice(0,2).join('').toUpperCase();
+        const info = document.createElement('div');
+        info.innerHTML = `<div style="font-weight:600">${escapeHtml(u.name)} <span style=\"font-weight:400;color:var(--muted);font-size:13px\">(${escapeHtml(u.spec)})</span></div><div class=\"muted\">${escapeHtml(u.matricule)} • ${escapeHtml(u.email)}</div>`;
+        item.appendChild(av); item.appendChild(info);
+        userList.appendChild(item);
+
+        const opt = document.createElement('option'); opt.value = u.id; opt.textContent = `${u.name} — ${u.spec}`;
+        recipientSelect.appendChild(opt);
+      });
+    }
+
+    function renderMessages(){
+      const msgs = read(STORAGE.messages).slice().sort((a,b)=>{ // pinned first then time
+        if(a.pinned && !b.pinned) return -1; if(!a.pinned && b.pinned) return 1; return new Date(b.time)-new Date(a.time)
+      });
+      const me = currentUser();
+      messagesEl.innerHTML = '';
+      msgs.forEach(m=>{
+        const dom = document.createElement('div'); dom.className='msg' + (me && m.from===me.id ? ' me' : '');
+        const senderName = (m.from==='system') ? 'Système' : ((m.fromName) ? m.fromName : lookupUserName(m.from));
+        const recipientName = m.to ? (lookupUserName(m.to) || '‹utilisateur supprimé›') : '';
+        const privateFlag = m.to ? `<span style="margin-left:8px" class="private-bubble">Privé</span>` : '';
+        dom.innerHTML = `<div class="meta">${escapeHtml(senderName)} → ${m.to?escapeHtml(recipientName):'Tous'} • ${new Date(m.time).toLocaleString()} ${m.pinned?'<span style="margin-left:8px;color:var(--accent);font-weight:600">📌</span>':''} ${m.level?'<span style="margin-left:8px;color:var(--muted)">• '+escapeHtml(m.level)+'</span>':''}${privateFlag}</div><div class="body">${escapeHtml(m.text)}</div>`;
+        messagesEl.appendChild(dom);
+      });
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+    }
+
+    function renderUI(){
+      const me = currentUser();
+      if(me){
+        userStatus.textContent = `Connecté : ${me.name} • ${me.spec} • ${me.matricule}`;
+        btnLogout.style.display='inline-block'; btnLogin.style.display='none';
+      } else {
+        userStatus.textContent = 'Non connecté';
+        btnLogout.style.display='none'; btnLogin.style.display='inline-block';
+      }
+      renderUserList(filterUsers.value||'');
+      renderMessages();
+    }
+
+    /* ---------- User helpers ---------- */
+    function lookupUserName(id){
+      const u = read(STORAGE.users).find(x=>x.id===id); return u?u.name:null;
+    }
+
+    function addUser(u){
+      const users = read(STORAGE.users);
+      users.push(u); write(STORAGE.users,users); renderUI();
+    }
+
+    /* ---------- Events ---------- */
+    btnRegister.addEventListener('click',()=>{
+      const name = regName.value.trim(); const email = regEmail.value.trim().toLowerCase(); const matricule = regMatricule.value.trim(); const spec = regSpec.value; const pass = regPass.value;
+      if(!name||!email||!matricule||!pass) return alert('Remplis tous les champs requis.');
+      if(pass.length<6) return alert('Mot de passe trop court (min 6 caractères).');
+      const users = read(STORAGE.users);
+      if(users.some(x=>x.email===email)) return alert('Un compte existe déjà pour cet email.');
+      const u = {id:uid(), name, email, matricule, spec, pass};
+      addUser(u); setSession({id:u.id,name:u.name,email:u.email,matricule:u.matricule,spec:u.spec});
+      alert('Inscription réussie — tu es maintenant connecté.');
+      // clear registration inputs
+      regName.value=''; regEmail.value=''; regMatricule.value=''; regPass.value='';
+    });
+
+    btnFillSample.addEventListener('click',()=>{
+      regName.value='Nouvel Étudiant'; regEmail.value='etudiant'+Math.floor(Math.random()*999)+'@uni.edu'; regMatricule.value='2025-EC-'+Math.floor(Math.random()*999); regPass.value='pass123';
+    });
+
+    btnLogin.addEventListener('click',()=>{
+      const email = loginEmail.value.trim().toLowerCase(); const pass = loginPass.value;
+      if(!email||!pass) return alert('Email et mot de passe requis.');
+      const users = read(STORAGE.users);
+      const u = users.find(x=>x.email===email && x.pass===pass);
+      if(!u) return alert('Identifiants incorrects.');
+      setSession({id:u.id,name:u.name,email:u.email,matricule:u.matricule,spec:u.spec});
+      loginEmail.value=''; loginPass.value='';
+    });
+
+    btnLogout.addEventListener('click',()=>{
+      setSession(null); alert('Déconnecté.');
+    });
+
+    filterUsers.addEventListener('input',()=>renderUserList(filterUsers.value||''));
+
+    btnSend.addEventListener('click',()=>{
+      const me = currentUser();
+      if(!me) return alert('Connecte-toi pour envoyer un message.');
+      const text = msgText.value.trim(); if(!text) return alert('Message vide.');
+      if(text.length>1000) return alert('Message trop long.');
+      const to = recipientSelect.value || '';
+      const msgs = read(STORAGE.messages);
+      const message = {id:uid(8),from:me.id,fromName:me.name,to:to,text:text,time:now(),pinned:pinCheckbox.checked,level:importance.value};
+      msgs.push(message); write(STORAGE.messages,msgs);
+      msgText.value=''; pinCheckbox.checked=false; importance.value='Normal';
+      renderMessages();
+    });
+
+    btnClear.addEventListener('click',()=>{ if(confirm('Vider la zone de rédaction ?')) msgText.value=''; });
+
+    /* ---------- Utilities ---------- */
+    function escapeHtml(s){ if(!s && s!==0) return ''; return String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('\"','&quot;').replaceAll("'","&#39;"); }
+
+    /* ---------- Initial render ---------- */
+    renderUI();
+
+    // expose some helpers for debugging in console
+    window._APP = {read,write,STORAGE,renderUI};
+  </script>
+</body>
+</html>
